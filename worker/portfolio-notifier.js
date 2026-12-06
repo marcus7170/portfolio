@@ -50,26 +50,28 @@ export default {
     if (await limited(env, request.headers.get('CF-Connecting-IP') || '?', path)) return reply(429, false);
 
     const cf = request.cf || {};
-    const place = [cf.city, cf.region].filter(Boolean).join(', ') || 'local não identificado';
+    const place = [[cf.city, cf.region].filter(Boolean).join(', ') || 'local não identificado', cf.country].filter(Boolean).join(' - ');
+    const isp = cf.asOrganization ? ` (${clean(cf.asOrganization, 60)})` : '';
     let from = clean(body.ref, 40);
-    if (!from) { try { from = new URL(body.referrer).hostname; } catch { from = 'acesso direto'; } }
-    const info = `${place} · ${from} · ${clean(body.device, 20)}`;
+    if (!from) { try { from = new URL(body.referrer).hostname; } catch { from = 'Acesso Direto'; } }
+    const when = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }).replace(',', '');
+    const info = `📍 Local: ${place}${isp}\n🔗 Origem: ${from}\n💻 Dispositivo: ${clean(body.device, 40)}\n🌐 Idioma: ${clean(body.lang, 12) || '?'}\n⏰ Horário: ${when}`;
 
     if (path === '/message') {
       if (body.website) return reply(200, true); // campo-isca preenchido: robô
       const name = clean(body.name, 80), contact = clean(body.reply, 120), message = clean(body.message, 1500);
       if (!name || !contact || !message) return reply(400, false);
-      const ok = await telegram(env, `✉️ Recado no portfólio\n\nDe: ${name}\nResponder em: ${contact}\n\n${message}\n\n${info}`);
+      const ok = await telegram(env, `✉️ NOVO RECADO NO PORTFÓLIO!\n\nDe: ${name}\nResponder em: ${contact}\n\n${message}\n\n${info}`);
       return reply(ok ? 200 : 502, ok);
     }
     if (path === '/cv') {
-      await telegram(env, `📄 Currículo baixado\n${info}`);
+      await telegram(env, `📄 CURRÍCULO BAIXADO!\n\n${info}`);
       return reply(200, true);
     }
     // Visita: alerta imediato (até 4 por hora por visitante) e contagem para o resumo diário.
     // Um registro por visita, para não perder contagem em acessos simultâneos.
     await env.KV.put(`v:${today()}:${crypto.randomUUID()}`, '', { expirationTtl: 172800, metadata: { from } });
-    await telegram(env, `👀 Visita no portfólio\n${info}`);
+    await telegram(env, `🚨 NOVO ACESSO NO PORTFÓLIO!\n\n${info}`);
     return reply(200, true);
   },
 
@@ -80,7 +82,7 @@ export default {
     do {
       const page = await env.KV.list({ prefix: `v:${today()}:`, cursor });
       for (const k of page.keys) {
-        const from = k.metadata?.from || 'acesso direto';
+        const from = k.metadata?.from || 'Acesso Direto';
         count[from] = (count[from] || 0) + 1;
         total++;
       }
