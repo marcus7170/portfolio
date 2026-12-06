@@ -63,7 +63,8 @@
   const context = () => ({
     ref: (new URLSearchParams(location.search).get('ref') || '').slice(0, 40),
     referrer: document.referrer.slice(0, 200),
-    device: matchMedia('(max-width: 760px)').matches ? 'Celular' : 'Computador'
+    device: (matchMedia('(max-width: 760px)').matches ? 'Mobile' : 'Desktop') + ` (${innerWidth}x${innerHeight})`,
+    lang: navigator.language || ''
   });
   if (live) {
     let seen = false;
